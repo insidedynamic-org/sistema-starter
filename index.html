@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Своя система</title>
+  <link rel="stylesheet" href="fonts.css">
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #070a14;
+      overflow: hidden;
+      font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+      color: #aaccee;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── холст ─────────────────────────────────────────── */
+    #canvas-wrap { position: fixed; inset: 0; }
+    #canvas-wrap canvas { display: block; }
+
+    /* ── контейнер HTML-меток ───────────────────────────── */
+    #labels {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .node-label {
+      position: absolute;
+      left: 0;
+      top: 0;
+      white-space: nowrap;
+      pointer-events: none;
+      user-select: none;
+    }
+    .agent-label span {
+      display: block;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      color: rgba(0, 229, 255, 0.72);
+      text-shadow: 0 0 8px rgba(0, 180, 255, 0.5);
+    }
+    .dec-label span {
+      display: block;
+      font-size: 10px;
+      color: rgba(255, 210, 60, 0.82);
+      max-width: 150px;
+      white-space: normal;
+      text-align: center;
+      text-shadow: 0 0 10px rgba(255, 160, 0, 0.4);
+      line-height: 1.35;
+    }
+    .core-label {
+      text-align: center;
+    }
+    .ring-name {
+      display: block;
+      font-size: 9px;
+      font-weight: 600;
+      color: rgba(165, 139, 255, 0.82);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      text-shadow: 0 0 8px rgba(140, 100, 255, 0.4);
+    }
+    .ring-sub {
+      display: block;
+      font-size: 8px;
+      color: rgba(90, 155, 195, 0.5);
+      margin-top: 1px;
+    }
+    .core-owner {
+      display: block;
+      font-size: 22px;
+      font-weight: 700;
+      color: #00e5ff;
+      letter-spacing: 0.18em;
+      text-shadow: 0 0 20px rgba(0, 200, 255, 0.6), 0 0 40px rgba(0, 100, 255, 0.3);
+    }
+    .core-company {
+      display: block;
+      font-size: 11px;
+      color: rgba(0, 190, 220, 0.55);
+      letter-spacing: 0.1em;
+      margin-top: 3px;
+    }
+    .ring-label span {
+      display: block;
+      font-size: 9px;
+      color: rgba(90, 155, 195, 0.5);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    .kg-label span {
+      display: block;
+      font-size: 9px;
+      color: rgba(60, 140, 180, 0.5);
+      letter-spacing: 0.06em;
+    }
+
+    /* ── верхняя панель ─────────────────────────────────── */
+    #brand {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 14px 20px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      background: linear-gradient(to bottom, rgba(7,10,20,0.88) 0%, transparent 100%);
+      pointer-events: none;
+      z-index: 10;
+    }
+    .brand-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: #aaccee;
+      letter-spacing: 0.07em;
+    }
+    .brand-sep { color: #334; font-size: 12px; }
+    .brand-stat {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: rgba(100, 165, 205, 0.6);
+    }
+
+    /* ── лента событий ──────────────────────────────────── */
+    #events {
+      position: fixed;
+      right: 0;
+      top: 50px;
+      bottom: 60px;
+      width: 240px;
+      padding: 10px 16px 10px 12px;
+      background: linear-gradient(to left, rgba(7,10,20,0.84) 0%, transparent 100%);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .ev-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      border-left: 2px solid rgba(0, 100, 150, 0.35);
+      padding-left: 8px;
+    }
+    .ev-ago {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      color: rgba(0, 170, 210, 0.5);
+    }
+    .ev-text {
+      font-size: 11px;
+      color: rgba(175, 210, 230, 0.68);
+      line-height: 1.4;
+    }
+
+    /* ── воронка клиентов ───────────────────────────────── */
+    #funnel {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 240px;
+      padding: 8px 20px 14px;
+      background: linear-gradient(to top, rgba(7,10,20,0.88) 0%, transparent 100%);
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .funnel-stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 55px;
+      max-width: 120px;
+    }
+    .funnel-label {
+      font-size: 9px;
+      color: rgba(100, 155, 195, 0.6);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .funnel-bar {
+      height: 3px;
+      background: rgba(0, 70, 110, 0.4);
+      border-radius: 2px;
+    }
+    .funnel-fill {
+      height: 100%;
+      background: linear-gradient(to right, #006a8e, #00e5ff);
+      border-radius: 2px;
+    }
+    .funnel-count {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      color: rgba(0, 220, 255, 0.6);
+    }
+
+    /* ── HUD-карточка ───────────────────────────────────── */
+    #hud {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 290px;
+      background: rgba(8, 18, 38, 0.88);
+      border: 1px solid rgba(0, 100, 180, 0.28);
+      border-radius: 14px;
+      padding: 20px 24px 18px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      display: none;
+      z-index: 50;
+      box-shadow: 0 4px 32px rgba(0, 50, 120, 0.3), inset 0 1px 0 rgba(255,255,255,0.04);
+    }
+    #hud.visible { display: block; }
+    .hud-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #c0ddf0;
+      margin-bottom: 14px;
+      border-bottom: 1px solid rgba(0, 100, 180, 0.2);
+      padding-bottom: 10px;
+      letter-spacing: 0.04em;
+    }
+    .hud-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 0;
+      font-size: 12px;
+      color: rgba(155, 195, 220, 0.78);
+      border-bottom: 1px solid rgba(0, 70, 120, 0.1);
+    }
+    .hud-row span:last-child {
+      font-family: 'JetBrains Mono', monospace;
+      color: #00e5ff;
+      font-size: 13px;
+    }
+    .hud-warn { color: #ff4466 !important; }
+    .hud-hint {
+      margin-top: 12px;
+      font-size: 10px;
+      color: rgba(100, 150, 190, 0.4);
+      text-align: center;
+    }
+
+    /* ── кнопки управления ──────────────────────────────── */
+    #controls {
+      position: fixed;
+      bottom: 70px;
+      right: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 20;
+    }
+    #controls button {
+      background: rgba(8, 24, 54, 0.80);
+      border: 1px solid rgba(0, 80, 150, 0.38);
+      color: #9bb8d4;
+      padding: 8px 16px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: background 0.2s, color 0.2s, border-color 0.2s;
+      white-space: nowrap;
+    }
+    #controls button:hover {
+      background: rgba(0, 80, 160, 0.4);
+      border-color: rgba(0, 190, 230, 0.4);
+      color: #00e5ff;
+    }
+
+    /* ── панель настроек ────────────────────────────────── */
+    #settings {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: min(430px, 94vw);
+      max-height: 82vh;
+      background: rgba(6, 14, 30, 0.96);
+      border: 1px solid rgba(0, 90, 170, 0.3);
+      border-radius: 16px;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 100;
+      box-shadow: 0 8px 48px rgba(0, 30, 90, 0.5);
+    }
+    #settings.visible { display: flex; }
+    .settings-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 22px;
+      border-bottom: 1px solid rgba(0, 80, 150, 0.2);
+      font-size: 14px;
+      font-weight: 600;
+      color: #b8d4ec;
+      flex-shrink: 0;
+    }
+    .settings-close {
+      background: none;
+      border: none;
+      color: rgba(100, 150, 200, 0.55);
+      cursor: pointer;
+      font-size: 17px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      transition: color 0.15s;
+      line-height: 1;
+    }
+    .settings-close:hover { color: #00e5ff; }
+    .settings-body {
+      overflow-y: auto;
+      padding: 16px 22px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .sf-label {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 11px;
+      color: rgba(140, 180, 215, 0.68);
+    }
+    .sf-input {
+      background: rgba(0, 18, 46, 0.6);
+      border: 1px solid rgba(0, 80, 150, 0.3);
+      color: #c0d8ee;
+      padding: 8px 11px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-family: 'Inter', sans-serif;
+      outline: none;
+      transition: border-color 0.15s;
+      width: 100%;
+    }
+    .sf-input:focus { border-color: rgba(0, 185, 230, 0.5); }
+    .sf-select {
+      background: rgba(0, 18, 46, 0.6);
+      border: 1px solid rgba(0, 80, 150, 0.3);
+      color: #c0d8ee;
+      padding: 8px 11px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-family: 'Inter', sans-serif;
+      outline: none;
+      cursor: pointer;
+    }
+    .sf-section {
+      font-size: 10px;
+      color: rgba(0, 185, 230, 0.6);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      padding-top: 4px;
+    }
+    #sf-agents {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      height: 240px;
+      overflow-y: auto;
+      flex-shrink: 0;
+    }
+    .sf-agent-row {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+    .sf-agent-row .sf-ag-name   { flex: 2; min-width: 0; }
+    .sf-agent-row .sf-ag-dept   { flex: 1; min-width: 0; }
+    .sf-agent-row .sf-ag-status { width: 82px; flex-shrink: 0; }
+    #sf-depts {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .sf-dept-row {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+    .sf-dept-row .sf-dept-name { flex: 1; min-width: 0; }
+    .sf-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 6px;
+    }
+    .sf-btn {
+      background: rgba(0, 35, 75, 0.6);
+      border: 1px solid rgba(0, 80, 150, 0.32);
+      color: #9bb8d4;
+      padding: 8px 16px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 12px;
+      font-family: 'Inter', sans-serif;
+      transition: background 0.15s, color 0.15s;
+    }
+    .sf-btn:hover { background: rgba(0, 80, 160, 0.4); color: #c0ddf0; }
+    .sf-btn-primary {
+      background: rgba(0, 90, 180, 0.4);
+      border-color: rgba(0, 185, 230, 0.4);
+      color: #c0eeff;
+    }
+    .sf-btn-primary:hover { background: rgba(0, 110, 200, 0.5); }
+    .sf-btn-warn {
+      border-color: rgba(255, 80, 100, 0.3);
+      color: rgba(255, 150, 160, 0.78);
+    }
+    .sf-btn-warn:hover { background: rgba(200, 40, 70, 0.2); }
+    .sf-msg {
+      min-height: 18px;
+      font-size: 11px;
+      color: rgba(100, 150, 190, 0.6);
+      padding-top: 2px;
+    }
+
+    /* ── титры кино-режима ──────────────────────────────── */
+    #cinema-caption {
+      position: fixed;
+      bottom: 90px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 12, 32, 0.78);
+      border: 1px solid rgba(0, 100, 180, 0.3);
+      border-radius: 9px;
+      padding: 11px 28px;
+      font-size: 17px;
+      color: rgba(200, 225, 245, 0.9);
+      letter-spacing: 0.1em;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: none;
+      pointer-events: none;
+      z-index: 30;
+      white-space: nowrap;
+      text-shadow: 0 0 24px rgba(0, 180, 255, 0.3);
+    }
+    #cinema-caption.visible { display: block; }
+
+    /* ── кредит ─────────────────────────────────────────── */
+    #credit {
+      position: fixed;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 10px;
+      color: rgba(60, 100, 140, 0.4);
+      letter-spacing: 0.08em;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    /* ── список решений (верхний левый угол) ─────────────── */
+    #decisions-list {
+      position: fixed;
+      top: 56px;
+      left: 20px;
+      min-width: 180px;
+      max-width: 252px;
+      background: rgba(8, 18, 38, 0.72);
+      border: 1px solid rgba(255, 180, 20, 0.22);
+      border-radius: 10px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      padding: 10px 14px 12px;
+      pointer-events: auto;
+      z-index: 10;
+      cursor: default;
+    }
+    .dec-list-title {
+      font-size: 9px;
+      color: rgba(255, 180, 20, 0.7);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 7px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .dec-list-item {
+      font-size: 11px;
+      color: rgba(255, 210, 60, 0.82);
+      padding: 4px 0 4px 10px;
+      border-left: 2px solid rgba(255, 180, 20, 0.35);
+      margin-bottom: 4px;
+      line-height: 1.35;
+    }
+    .dec-list-item:last-child { margin-bottom: 0; }
+    #decisions-list.collapsed .dec-list-item { display: none; }
+
+    /* ── лента событий — bottom sheet (мобильные) ─────────── */
+    #feed-sheet {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: -100vh;
+      max-height: 55vh;
+      background: rgba(6, 14, 30, 0.96);
+      border-top: 1px solid rgba(0, 80, 150, 0.3);
+      border-radius: 16px 16px 0 0;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      padding: 12px 16px 24px;
+      overflow-y: auto;
+      z-index: 90;
+      transition: bottom 0.3s ease;
+      pointer-events: auto;
+    }
+    #feed-sheet.open { bottom: 0; }
+    .feed-sheet-header {
+      font-size: 11px;
+      color: rgba(0, 185, 230, 0.6);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .feed-sheet-close {
+      background: none;
+      border: none;
+      color: rgba(100, 150, 200, 0.6);
+      font-size: 18px;
+      cursor: pointer;
+      padding: 0 4px;
+      line-height: 1;
+    }
+
+    #btn-feed { display: none; }
+
+    /* ── адаптация под мобильные ────────────────────────── */
+    @media (max-width: 700px) {
+      #events { display: none; }
+      #funnel { right: 0; }
+      #btn-feed { display: block; }
+      #decisions-list { max-width: 190px; min-width: 158px; }
+    }
+    @media (max-width: 600px) {
+      .core-owner { font-size: 16px; }
+      .brand-name { font-size: 11px; }
+      #controls button { font-size: 10px; padding: 7px 12px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Холст Three.js -->
+  <div id="canvas-wrap"></div>
+
+  <!-- HTML-метки, следующие за 3D-объектами -->
+  <div id="labels"></div>
+
+  <!-- Верхняя панель: бренд / статистика -->
+  <div id="brand"></div>
+
+  <!-- Лента событий (правый край) -->
+  <div id="events"></div>
+
+  <!-- Воронка клиентов (нижний край) -->
+  <div id="funnel"></div>
+
+  <!-- HUD-карточка (показывается по клику на пустое место) -->
+  <div id="hud">
+    <div class="hud-hint">Нажмите ещё раз, чтобы скрыть</div>
+  </div>
+
+  <!-- Кнопки управления -->
+  <div id="controls">
+    <button id="btn-cinema" title="Кино-режим">▶</button>
+    <button id="btn-settings">Настроить</button>
+    <button id="btn-feed">Лента</button>
+  </div>
+
+  <!-- Панель настроек -->
+  <div id="settings"></div>
+
+  <!-- Список решений (верхний левый угол) -->
+  <div id="decisions-list"></div>
+
+  <!-- Лента событий — bottom sheet для мобильных -->
+  <div id="feed-sheet"></div>
+
+  <!-- Титры кино-режима -->
+  <div id="cinema-caption"></div>
+
+  <!-- Кредит -->
+  <div id="credit"></div>
+
+  <!-- Данные пользователя → CC_DATA → визуализация -->
+  <script src="my-system.js"></script>
+  <script src="adapter.js"></script>
+  <script src="bundle.js"></script>
+
+  <!-- Кредит из CC_DATA -->
+  <script>
+    (function() {
+      var c = window.CC_DATA && window.CC_DATA._credit;
+      if (c && c.an && c.text) {
+        var el = document.getElementById('credit');
+        if (el) el.textContent = c.text;
+      }
+    })();
+  </script>
+
+</body>
+</html>
