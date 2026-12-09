@@ -461,15 +461,18 @@
     #cinema-caption.visible { display: block; }
 
     /* ── кредит ─────────────────────────────────────────── */
+    /* credit-mobile */
+    @media (min-width: 0px) { #credit { top: 38px !important; bottom: auto !important; left: 20px !important; transform: none !important; white-space: nowrap; } }
+    #credit a { color: inherit; text-decoration: none; border-bottom: 1px solid rgba(56, 214, 255, 0.35); }
     #credit {
       position: fixed;
       bottom: 10px;
       left: 50%;
       transform: translateX(-50%);
       font-size: 10px;
-      color: rgba(60, 100, 140, 0.4);
+      color: rgba(120, 160, 200, 0.55);
       letter-spacing: 0.08em;
-      pointer-events: none;
+      pointer-events: auto;
       z-index: 10;
     }
 
@@ -618,10 +621,15 @@
   <script>
     (function() {
       var c = window.CC_DATA && window.CC_DATA._credit;
-      if (c && c.an && c.text) {
-        var el = document.getElementById('credit');
-        if (el) el.textContent = c.text;
-      }
+      var el = document.getElementById('credit');
+      if (!el) return;
+      if (c && c.an && c.text) el.textContent = c.text + ' · ';
+      // Ссылка «по-настоящему»: убрать можно, но просим оставить
+      var a = document.createElement('a');
+      a.href = 'https://audit.indyn.de/ru?utm_source=instagram&utm_medium=gift&utm_campaign=sistema';
+      a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = 'хотите настоящих ИИ-агентов? InsideDynamic';
+      el.appendChild(a);
     })();
   </script>
 
